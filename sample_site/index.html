@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script>
+    window.alloy = window.alloy || function () { (window.__alloyq = window.__alloyq || []).push(arguments); };
+    alloy("configure", {
+      datastreamId: "abc-123-datastream",
+      orgId: "ABCDEF123@AdobeOrg",
+      defaultConsent: "pending"
+    });
+  </script>
+</head>
+<body>
+  <script src="js/tracking.js"></script>
+  <script>trackPageView("home");</script>
+</body>
+</html>
