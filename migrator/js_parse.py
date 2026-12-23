@@ -116,8 +116,9 @@ def flatten(obj, prefix=""):
             p = prefix + "." + k if prefix else k
             out.update(flatten(v, p))
     elif isinstance(obj, list):
-        for item in obj:
-            out.update(flatten(item, prefix + "[]"))
+        for item in obj:                       # first item wins, deterministically
+            for k, v in flatten(item, prefix + "[]").items():
+                out.setdefault(k, v)
     else:
         out[prefix] = obj
     return out

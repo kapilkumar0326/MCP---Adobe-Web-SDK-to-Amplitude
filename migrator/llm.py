@@ -56,6 +56,7 @@ def refine_plan(plan):
     if not is_enabled():
         print("  LLM skipped: ANTHROPIC_API_KEY is not set")
         return
+    print("  LLM: sending event types and property names (no source code) to the Anthropic API")
     suggestions = suggest_names(todo)
     changed = 0
     for e in plan["events"]:

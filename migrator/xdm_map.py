@@ -22,6 +22,11 @@ PAST = {
 }
 
 
+# Words that end in "ed" but are not past tense
+NOT_PAST = {"feed", "need", "seed", "speed", "embed", "breed", "bleed", "proceed",
+            "succeed", "exceed", "indeed", "weed", "reed", "shed", "bed", "red"}
+
+
 def to_snake(name):
     """signupSource -> signup_source"""
     name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name).lower()
@@ -35,7 +40,7 @@ def suggest_event_name(event_type):
     last = event_type.split(".")[-1]               # custom.newsletterSignup -> newsletterSignup
     words = to_snake(last).split("_")              # ["newsletter", "signup"]
     final = words[-1]
-    if final.endswith("ed") and len(final) > 3:    # already past tense
+    if final.endswith("ed") and len(final) > 3 and final not in NOT_PAST:    # already past tense
         return " ".join(w.capitalize() for w in words), 0.9
     if final in PAST:
         obj = [w.capitalize() for w in words[:-1]]
@@ -72,3 +77,21 @@ def map_path(path):
     if path.startswith("data."):
         return to_snake(path[len("data."):])       # data.signupSource -> signup_source
     return to_snake(path.split(".")[-1])           # anything else: use the last part
+
+
+# Adobe Data Layer "event" values we know -> Amplitude names
+DATALAYER_EVENTS = {
+    "pageView": ("Page Viewed", 0.95),
+    "pageLoaded": ("Page Viewed", 0.8),
+    "ctaClick": ("CTA Clicked", 0.9),
+    "linkClick": ("Link Clicked", 0.9),
+    "formSubmit": ("Form Submitted", 0.9),
+    "search": ("Searched", 0.8),
+}
+
+
+def suggest_datalayer_name(event):
+    """Name for an adobeDataLayer {event: "..."} push: (amplitude_name, confidence)."""
+    if event in DATALAYER_EVENTS:
+        return DATALAYER_EVENTS[event]
+    return suggest_event_name(event)

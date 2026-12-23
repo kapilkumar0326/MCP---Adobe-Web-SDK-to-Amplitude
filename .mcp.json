@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "adobe-to-amplitude": {
+      "command": "python",
+      "args": ["mcp_server.py"]
+    }
+  }
+}
