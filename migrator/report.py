@@ -1,3 +1,8 @@
+def _found_at(e):
+    rules = ", ".join(e.get("launch_rules") or [])
+    return f"Launch rule: {rules} (not pushed in scanned code)" if rules else "-"
+
+
 def build_report(plan, n_calls, skipped=None):
     skipped = skipped or []
     events = plan["events"]
@@ -22,9 +27,20 @@ def build_report(plan, n_calls, skipped=None):
     for e in events:
         lines.append(
             f"| `{e['event_type']}` | {e['amp_event']} | {e['confidence']} | {e['status']} "
-            f"| {', '.join(e['props']) or '-'} | {', '.join(e['sites'])} |"
+            f"| {', '.join(e['props']) or '-'} | {', '.join(e['sites']) or _found_at(e)} |"
         )
 
+    if plan.get("launch"):
+        extra = [(e["event_type"], e["not_in_launch"]) for e in events if e.get("not_in_launch")]
+        lines += ["", "## Adobe Launch", "",
+                  f"- Rules read: {plan['launch']['rules']}; rules that send a tracking event: "
+                  f"{plan['launch']['sending']}",
+                  "- Event names and properties follow what the Launch rules send to Adobe."]
+        lines += [f"- `{t}`: the code also pushes {', '.join(props)}, but Launch never sends them to Adobe, "
+                  "so they are not in the Amplitude event." for t, props in extra]
+        lines += [f"- `{e['event_type']}`: the original data layer push is kept, because some values are read "
+                  "from the data-layer state with `dl(...)` (load `amplitude_helpers.js`)."
+                  for e in events if e.get("keep_push")]
     lines += ["", "## Needs human review", ""]
     if review:
         lines += [f"- `{e['event_type']}` -> **{e['amp_event']}** (confidence {e['confidence']}): "
@@ -42,7 +58,7 @@ def build_report(plan, n_calls, skipped=None):
 
     if plan["consent"]:
         lines += ["", "## Consent", "",
-                  "- This site uses Adobe consent, so `amplitude_init.js` starts with `optOut: true`. "
+                  "- Consent is required, so `amplitude_init.js` starts with `optOut: true`. "
                   "Wire your consent banner to `amplitude.setOptOut(false)` when the user agrees."]
 
     lines += [
@@ -52,11 +68,12 @@ def build_report(plan, n_calls, skipped=None):
         "1. `npm install @amplitude/analytics-browser`",
         "2. Replace `YOUR_AMPLITUDE_API_KEY` in `amplitude_init.js` with your key (never commit real keys) "
         "and load it once on every page.",
-        "3. Replace each Adobe call with the matching block in `amplitude_calls.js`, "
+        "3. If `amplitude_helpers.js` exists, load it before any code that uses `dl(...)`.",
+        "4. Replace each Adobe call with the matching block in `amplitude_calls.js`, "
         "or use the files in `patched/`.",
-        "4. Make sure the Amplitude init runs before any patched code on every page "
+        "5. Make sure the Amplitude init runs before any patched code on every page "
         "(for data-layer-only sites there is no Adobe `configure` call to replace).",
-        "5. Test with a non-production Amplitude project and compare event counts with Adobe. "
+        "6. Test with a non-production Amplitude project and compare event counts with Adobe. "
         "Remove the Adobe Launch / alloy scripts only after the numbers match.",
         "",
     ]

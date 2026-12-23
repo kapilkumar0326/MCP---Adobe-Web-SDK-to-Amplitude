@@ -7,11 +7,21 @@ Standard library only (tested on Python 3.15). Source files are never modified.
 ## Run
     python -m migrator --src sample_site --out output
     python -m migrator --src sample_site --out output --rename promo.interaction="Promo Clicked"
+    python -m migrator --src SITE --out output --launch launch-xxxx-development.min.js --require-consent
     python -m migrator --src sample_site --out output --use-llm   # needs ANTHROPIC_API_KEY
     python -m unittest discover -s tests
 
 `--use-llm` sends Adobe event types and property names (no source code) to the Anthropic API.
 Check that this is acceptable for the client before using it.
+
+## Adobe Launch
+`--launch FILE` takes the site's Launch library (the `launch-*.js` file the pages load). It is read as
+text and never executed. The rules decide which events Adobe really receives and with which values,
+so the plan follows Launch, not just the page code. It also reports events Launch sends that no
+scanned file pushes, rules with conditions, a second rule sending the same event, Target and
+cross-domain rules, and whether consent or a user ID is configured. `--require-consent` makes
+Amplitude start opted out. Values Launch reads from the data layer use `dl("path")`
+(`amplitude_helpers.js`), so the original data layer pushes are kept in the patched files.
 
 ## Human review
 Events with a low-confidence name (`needs_review`) are listed in the report but are **not patched**

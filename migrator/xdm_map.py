@@ -86,6 +86,9 @@ DATALAYER_EVENTS = {
     "ctaClick": ("CTA Clicked", 0.9),
     "linkClick": ("Link Clicked", 0.9),
     "formSubmit": ("Form Submitted", 0.9),
+    "formStart": ("Form Started", 0.9),
+    "add-to-cart": ("Product Added", 0.9),
+    "addToCart": ("Product Added", 0.9),
     "search": ("Searched", 0.8),
 }
 

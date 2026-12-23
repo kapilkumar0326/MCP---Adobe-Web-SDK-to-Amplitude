@@ -19,11 +19,15 @@ _SRC = {"type": "string", "description": "Folder containing the website source c
 _RENAMES = {"type": "object", "additionalProperties": {"type": "string"},
             "description": 'Approved names, e.g. {"promo.interaction": "Promo Clicked"}'}
 
+_LAUNCH = {"type": "string", "description": "Optional path to the Adobe Launch library file (launch-*.js)"}
+_CONSENT = {"type": "boolean", "description": "Start Amplitude opted out until the user agrees"}
+
 TOOLS = [
     {"name": "scan_site",
      "description": "Scan a folder for Adobe Web SDK alloy() calls and return the proposed Amplitude "
                     "tracking plan, events needing review, and risks. Writes nothing.",
-     "inputSchema": {"type": "object", "properties": {"src": _SRC, "renames": _RENAMES},
+     "inputSchema": {"type": "object", "properties": {"src": _SRC, "renames": _RENAMES, "launch": _LAUNCH,
+                                                    "require_consent": _CONSENT},
                      "required": ["src"]}},
     {"name": "migrate_site",
      "description": "Run the migration and write the report, plan, generated code and patched copies "
@@ -31,7 +35,7 @@ TOOLS = [
                     "approved through `renames`.",
      "inputSchema": {"type": "object",
                      "properties": {"src": _SRC, "out": {"type": "string", "description": "Output folder"},
-                                    "renames": _RENAMES},
+                                    "renames": _RENAMES, "launch": _LAUNCH, "require_consent": _CONSENT},
                      "required": ["src", "out"]}},
 ]
 
@@ -56,10 +60,11 @@ def _summary(result):
 def call_tool(name, args):
     log = lambda msg: print(msg, file=sys.stderr)       # noqa: E731  (stdout is the protocol)
     renames = args.get("renames") or {}
+    extra = {"launch_path": args.get("launch"), "require_consent": bool(args.get("require_consent"))}
     if name == "scan_site":
-        result = run_migration(args["src"], None, renames=renames, write=False, log=log)
+        result = run_migration(args["src"], None, renames=renames, write=False, log=log, **extra)
     elif name == "migrate_site":
-        result = run_migration(args["src"], args["out"], renames=renames, log=log)
+        result = run_migration(args["src"], args["out"], renames=renames, log=log, **extra)
     else:
         raise MigrationError(f"unknown tool: {name}")
     return json.dumps(_summary(result), indent=2)

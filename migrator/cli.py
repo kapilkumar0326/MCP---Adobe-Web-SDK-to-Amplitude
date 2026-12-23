@@ -3,6 +3,7 @@ import json
 import os
 
 from .codegen import write_outputs
+from .launch import LaunchError, parse_launch
 from .patcher import patch_all
 from .planner import apply_renames, build_plan
 from .report import build_report
@@ -29,14 +30,23 @@ def check_folders(src, out):
                              "(source files are never modified)")
 
 
-def run_migration(src, out, use_llm=False, renames=None, write=True, log=print):
+def run_migration(src, out, use_llm=False, renames=None, write=True, log=print,
+                  launch_path=None, require_consent=False):
     """Scan, plan, (optionally) write outputs. Returns a dict with everything produced."""
     check_folders(src, out)
     log(f"Scanning {src} ...")
     calls, sources = scan_path(src)
     log(f"  found {len(calls)} Adobe calls (alloy or adobeDataLayer) in {len(sources)} files")
 
-    plan = build_plan(calls)
+    launch = None
+    if launch_path:
+        try:
+            with open(launch_path, encoding="utf-8", errors="replace") as fh:
+                launch = parse_launch(fh.read())
+        except (OSError, LaunchError) as exc:
+            raise MigrationError(f"Launch file: {exc}")
+        log(f"  read Launch library: {len(launch['rules'])} rules, {len(launch['data_elements'])} data elements")
+    plan = build_plan(calls, launch=launch, require_consent=require_consent)
     if use_llm:
         from .llm import refine_plan
         refine_plan(plan)
@@ -86,10 +96,15 @@ def main(argv=None):
     parser.add_argument("--out", default="output", help="folder for the generated files")
     parser.add_argument("--use-llm", action="store_true",
                         help="ask Claude to suggest names for low-confidence events")
+    parser.add_argument("--launch", metavar="FILE",
+                        help="Adobe Launch library file (launch-*.js); its rules decide the events")
+    parser.add_argument("--require-consent", action="store_true",
+                        help="start Amplitude opted out until the user agrees")
     parser.add_argument("--rename", action="append", metavar='TYPE="Object Action"',
                         help="approve a name for an Adobe eventType (repeatable)")
     args = parser.parse_args(argv)
     try:
-        run_migration(args.src, args.out, use_llm=args.use_llm, renames=parse_renames(args.rename))
+        run_migration(args.src, args.out, use_llm=args.use_llm, renames=parse_renames(args.rename),
+                      launch_path=args.launch, require_consent=args.require_consent)
     except MigrationError as exc:
         raise SystemExit(f"error: {exc}")

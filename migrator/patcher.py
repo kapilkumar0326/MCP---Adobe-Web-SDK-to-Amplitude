@@ -55,7 +55,7 @@ def _label(call):
     return "adobeDataLayer.push" if call.command == DL_COMMAND else f"alloy('{call.command}')"
 
 
-def _replacement(call, plan, events_by_type):
+def _replacement(call, plan, events_by_type, source):
     """Return (new_code, None) if we can patch this call, else (None, reason)."""
     if call.end is None:
         return None, call.error or "could not find the end of the call"
@@ -73,7 +73,10 @@ def _replacement(call, plan, events_by_type):
     if event["status"] == "needs_review":
         return None, (f'event name "{event["amp_event"]}" needs human approval; re-run with '
                       f'--rename {event["event_type"]}="Object Action"')
-    return generate_track(event).rstrip(";"), None   # the original ';' stays in place
+    code = generate_track(event).rstrip(";")           # the original ';' stays in place
+    if event.get("keep_push") and call.command == DL_COMMAND:
+        return source[call.start:call.end] + ";\n" + code, None    # keep the data layer alive too
+    return code, None
 
 
 def patch_all(calls, sources, plan, out_dir):
@@ -84,7 +87,7 @@ def patch_all(calls, sources, plan, out_dir):
     for c in calls:
         site = f"{c.file}:{c.line}"
         text = sources[c.file]
-        new, reason = _replacement(c, plan, events_by_type)
+        new, reason = _replacement(c, plan, events_by_type, text)
         if new is not None:
             problem = _standalone_problem(text, c.start, c.end)
             if problem:

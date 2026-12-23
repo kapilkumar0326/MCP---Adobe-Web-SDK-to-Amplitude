@@ -33,7 +33,7 @@ def read_string(s, i):
         if s[j] == q:
             return j + 1
         j += 1
-    raise ParseError("unterminated string")
+    raise ParseError("unterminated string starting at offset %d" % i)
 
 
 def read_expr(s, i):
@@ -122,3 +122,11 @@ def flatten(obj, prefix=""):
     else:
         out[prefix] = obj
     return out
+
+
+def literal_string(expr):
+    """'"abc"' -> 'abc' when expr is a plain quoted string, otherwise None."""
+    expr = expr.strip()
+    if len(expr) >= 2 and expr[0] in "\"'" and expr[0] == expr[-1] and expr[0] not in expr[1:-1]:
+        return expr[1:-1]
+    return None
