@@ -1,3 +1,4 @@
+import bisect
 import os
 import re
 
@@ -19,63 +20,58 @@ def _in_comment_line(source, pos):
     return source[line_start:pos].lstrip().startswith(("//", "/*", "*"))
 
 
+def _line_lookup(source):
+    """Return a function mapping a text offset to its 1-based line number (O(log n))."""
+    newlines = [i for i, ch in enumerate(source) if ch == "\n"]
+    return lambda pos: bisect.bisect_left(newlines, pos) + 1
+
+
+def _read_first_arg(source, j):
+    """Parse the first call argument starting at j: returns (args, raw, end, error)."""
+    try:
+        j = skip_ws(source, j)
+        if j >= len(source):
+            raise ParseError("unexpected end of file")
+        args = raw = None
+        if source[j] == "{":
+            args, k = parse_object(source, j)
+        else:
+            raw, k = read_expr(source, j)
+        k = skip_ws(source, k)
+        if k < len(source) and source[k] == ")":
+            return args, raw, k + 1, None
+        return args, raw, None, "could not find the closing ')' of the call"
+    except ParseError as exc:
+        return None, None, None, str(exc)
+
+
 def find_calls(source, file):
+    line_of = _line_lookup(source)
     calls = []
     for m in CALL_RE.finditer(source):
         if _in_comment_line(source, m.start()):
             continue
-        command = m.group(2)          # e.g. "sendEvent"
         i = m.end()                   # position right after the command name
         args = raw = end = error = None
-        try:
-            if i < len(source) and source[i] == ")":        # alloy("name")
-                end = i + 1
-            elif i < len(source) and source[i] == ",":      # alloy("name", ...)
-                j = skip_ws(source, i + 1)
-                if j >= len(source):
-                    raise ParseError("unexpected end of file")
-                if source[j] == "{":
-                    args, k = parse_object(source, j)
-                else:
-                    raw, k = read_expr(source, j)
-                k = skip_ws(source, k)
-                if k < len(source) and source[k] == ")":
-                    end = k + 1
-                else:
-                    error = "could not find the closing ')' of the call"
-            else:
-                error = "unexpected text after the command name"
-        except ParseError as exc:
-            error = str(exc)
-        line = source.count("\n", 0, m.start()) + 1
-        calls.append(Call(file=file, line=line, command=command, args=args,
+        if source.startswith(")", i):                       # alloy("name")
+            end = i + 1
+        elif source.startswith(",", i):                     # alloy("name", ...)
+            args, raw, end, error = _read_first_arg(source, i + 1)
+        else:
+            error = "unexpected text after the command name"
+        calls.append(Call(file=file, line=line_of(m.start()), command=m.group(2), args=args,
                           raw_arg=raw, start=m.start(), end=end, error=error))
     return calls
 
 
 def find_datalayer_pushes(source, file):
+    line_of = _line_lookup(source)
     calls = []
     for m in DL_RE.finditer(source):
         if _in_comment_line(source, m.start()):
             continue
-        args = raw = end = error = None
-        try:
-            j = m.end()
-            if j >= len(source):
-                raise ParseError("unexpected end of file")
-            if source[j] == "{":
-                args, k = parse_object(source, j)
-            else:
-                raw, k = read_expr(source, j)
-            k = skip_ws(source, k)
-            if k < len(source) and source[k] == ")":
-                end = k + 1
-            else:
-                error = "could not find the closing ')' of the call"
-        except ParseError as exc:
-            error = str(exc)
-        line = source.count("\n", 0, m.start()) + 1
-        calls.append(Call(file=file, line=line, command=DL_COMMAND, args=args,
+        args, raw, end, error = _read_first_arg(source, m.end())
+        calls.append(Call(file=file, line=line_of(m.start()), command=DL_COMMAND, args=args,
                           raw_arg=raw, start=m.start(), end=end, error=error))
     return calls
 

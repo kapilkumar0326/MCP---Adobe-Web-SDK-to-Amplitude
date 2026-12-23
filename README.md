@@ -30,7 +30,9 @@ personalization and other commands. Patched HTML still needs the Amplitude SDK l
 
 ## MCP server
 `mcp_server.py` is a stdio MCP server with two tools: `scan_site` (read-only) and `migrate_site`.
-Copy `mcp_config.example.json` into your MCP client config and set the absolute path.
+This project's `.mcp.json` already registers it for Claude Code. For another MCP client, add:
+
+    {"mcpServers": {"adobe-to-amplitude": {"command": "python", "args": ["<absolute-path-to>/mcp_server.py"]}}}
 
 ## Sending test events
 `python send_test_events.py` needs `AMPLITUDE_API_KEY` for a TEST Amplitude project.

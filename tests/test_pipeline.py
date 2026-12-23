@@ -10,8 +10,7 @@ sys.path.insert(0, ROOT)
 
 from migrator.cli import MigrationError, parse_renames, run_migration
 from migrator.codegen import generate_init, generate_init_call
-from migrator.planner import apply_renames, build_plan
-from migrator.report import build_report
+from migrator.planner import build_plan
 from migrator.scanner import find_calls
 from migrator.xdm_map import suggest_event_name
 

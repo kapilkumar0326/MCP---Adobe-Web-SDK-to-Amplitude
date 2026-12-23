@@ -96,14 +96,12 @@ def build_plan(calls):
     events = {}                      # adobe event type -> plan entry
     risks = []                       # things a human must handle
     array_noted = set()
-    plan = {"events": [], "risks": risks, "consent": False,
-            "has_configure": False, "user_id_expr": None}
+    plan = {"events": [], "risks": risks, "consent": False}
 
     for c in calls:
         site = f"{c.file}:{c.line}"
 
         if c.command == "configure":
-            plan["has_configure"] = True
             if c.args is None:
                 risks.append(f"{site}: configure options could not be read ({_unreadable(c)}); "
                              "check defaultConsent and set optOut by hand.")
@@ -137,7 +135,6 @@ def build_plan(calls):
 
             for path, expr in flat.items():
                 if path.startswith("xdm.identityMap") and path.endswith("[].id"):
-                    plan["user_id_expr"] = expr
                     entry["user_id_expr"] = expr
                     continue
                 amp_prop = map_path(path)

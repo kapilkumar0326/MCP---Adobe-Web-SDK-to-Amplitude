@@ -5,6 +5,7 @@ from .codegen import generate_init_call, generate_track
 from .planner import call_event_key
 from .scanner import DL_COMMAND
 
+LOOKBEHIND = 4000     # characters of code before a call that we inspect
 LOADER_NOTE = ("// TODO: load the Amplitude SDK before this line "
                "(npm import, or a <script> tag) - see amplitude_init.js\n")
 
@@ -17,7 +18,7 @@ def _indent_of(text, pos):
 
 def _prev_significant(text, pos):
     """Text before pos with trailing whitespace and whole-line comments removed."""
-    s = text[:pos]
+    s = text[max(0, pos - LOOKBEHIND):pos]       # a window, not the whole file
     while True:
         s = s.rstrip()
         if s.endswith("*/"):
